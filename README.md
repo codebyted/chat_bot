@@ -1,10 +1,8 @@
-# 💬 Chatbot template
+# 💬 Chatbot
 
-A simple Streamlit app that shows how to build a chatbot using OpenAI's GPT-3.5.
+A simple Streamlit chat app on top of OpenAI's chat models. Replies stream in as they are written, and the whole conversation is sent with each question, so the bot remembers what was said. Based on Streamlit's [chatbot template](https://github.com/streamlit/chatbot-template).
 
-[![Open in Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://chatbot-template.streamlit.app/)
-
-### How to run it on your own machine
+## Run it on your own machine
 
 1. Install the requirements
 
@@ -17,3 +15,24 @@ A simple Streamlit app that shows how to build a chatbot using OpenAI's GPT-3.5.
    ```
    $ streamlit run streamlit_app.py
    ```
+
+## Settings
+
+The app needs an [OpenAI API key](https://platform.openai.com/account/api-keys). It looks for one in this order:
+
+1. `OPENAI_API_KEY` in `.streamlit/secrets.toml` (copy [`.streamlit/secrets.toml.example`](.streamlit/secrets.toml.example); git ignores the real file). On Streamlit Community Cloud, add it under the app's **Secrets** instead.
+2. The `OPENAI_API_KEY` environment variable.
+3. Otherwise the app asks for the key in a password box.
+
+The model is `gpt-4o-mini` unless `OPENAI_MODEL` is set in the same places.
+
+If OpenAI rejects a request (wrong key, no credit, no connection), the app shows the reason instead of a traceback, and you can ask again. **Clear chat** in the sidebar starts a new conversation.
+
+## Tests
+
+```
+$ pip install pytest
+$ pytest
+```
+
+The tests use a fake OpenAI client, so they need no key and make no API calls.

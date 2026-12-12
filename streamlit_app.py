@@ -1,18 +1,36 @@
+import os
+
 import streamlit as st
-from openai import OpenAI
+from openai import OpenAI, OpenAIError
+
+# GPT-3.5 Turbo is a legacy model. Set OPENAI_MODEL to use another one.
+DEFAULT_MODEL = "gpt-4o-mini"
+
+
+def setting(name, default=None):
+    """Read a setting from `./.streamlit/secrets.toml`, then from the environment."""
+    try:
+        if name in st.secrets:
+            return st.secrets[name]
+    except FileNotFoundError:  # no secrets.toml
+        pass
+    return os.getenv(name, default)
+
+
+model = setting("OPENAI_MODEL", DEFAULT_MODEL)
 
 # Show title and description.
 st.title("💬 Chatbot")
 st.write(
-    "This is a simple chatbot that uses OpenAI's GPT-3.5 model to generate responses. "
+    f"This is a simple chatbot that uses OpenAI's `{model}` model to generate responses. "
     "To use this app, you need to provide an OpenAI API key, which you can get [here](https://platform.openai.com/account/api-keys). "
     "You can also learn how to build this app step by step by [following our tutorial](https://docs.streamlit.io/develop/tutorials/llms/build-conversational-apps)."
 )
 
-# Ask user for their OpenAI API key via `st.text_input`.
-# Alternatively, you can store the API key in `./.streamlit/secrets.toml` and access it
-# via `st.secrets`, see https://docs.streamlit.io/develop/concepts/connections/secrets-management
-openai_api_key = st.text_input("OpenAI API Key", type="password")
+# Use the API key stored in `./.streamlit/secrets.toml` or the OPENAI_API_KEY environment
+# variable, see https://docs.streamlit.io/develop/concepts/connections/secrets-management
+# Otherwise ask user for their OpenAI API key via `st.text_input`.
+openai_api_key = setting("OPENAI_API_KEY") or st.text_input("OpenAI API Key", type="password")
 if not openai_api_key:
     st.info("Please add your OpenAI API key to continue.", icon="🗝️")
 else:
@@ -24,6 +42,12 @@ else:
     # messages persist across reruns.
     if "messages" not in st.session_state:
         st.session_state.messages = []
+
+    # Start a new conversation.
+    def clear_chat():
+        st.session_state.messages = []
+
+    st.sidebar.button("Clear chat", on_click=clear_chat)
 
     # Display the existing chat messages via `st.chat_message`.
     for message in st.session_state.messages:
@@ -39,18 +63,25 @@ else:
         with st.chat_message("user"):
             st.markdown(prompt)
 
-        # Generate a response using the OpenAI API.
-        stream = client.chat.completions.create(
-            model="gpt-3.5-turbo",
-            messages=[
-                {"role": m["role"], "content": m["content"]}
-                for m in st.session_state.messages
-            ],
-            stream=True,
-        )
-
-        # Stream the response to the chat using `st.write_stream`, then store it in 
-        # session state.
         with st.chat_message("assistant"):
-            response = st.write_stream(stream)
-        st.session_state.messages.append({"role": "assistant", "content": response})
+            try:
+                # Generate a response using the OpenAI API.
+                stream = client.chat.completions.create(
+                    model=model,
+                    messages=[
+                        {"role": m["role"], "content": m["content"]}
+                        for m in st.session_state.messages
+                    ],
+                    stream=True,
+                )
+
+                # Stream the response to the chat using `st.write_stream`, then store it in
+                # session state.
+                response = st.write_stream(stream)
+            except OpenAIError as err:
+                # A wrong key, no credit or no connection: say so instead of showing a
+                # traceback, and forget the question so it can be asked again.
+                st.session_state.messages.pop()
+                st.error(f"OpenAI request failed: {err}")
+            else:
+                st.session_state.messages.append({"role": "assistant", "content": response})
